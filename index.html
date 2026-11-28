@@ -84,6 +84,9 @@
       <button class="btn primary" id="btnCreate">
         <span class="btn-ico">🌐</span> <span data-i18n="create">Create a game for two</span>
       </button>
+      <button class="btn" id="btnLobby">
+        <span class="btn-ico">🌍</span> <span data-i18n="menuLobby">Find a game</span>
+      </button>
       <button class="btn" id="btnBot">
         <span class="btn-ico">🤖</span> <span data-i18n="bot">Practice vs bot</span>
       </button>
@@ -157,6 +160,22 @@
   <button class="btn ghost small" id="btnRotateOk" data-i18n="rotateOk">Play anyway</button>
 </div>
 
+<div id="ovLobby" class="screen lobby-screen hidden">
+  <div class="modal lobby">
+    <div class="lobby-head">
+      <div>
+        <h2 data-i18n="lobbyTitle">Open games</h2>
+        <p data-i18n="lobbySub">Players waiting for a rival right now.</p>
+      </div>
+      <button class="ibtn" id="lobbyRefresh" title="Refresh">⟳</button>
+    </div>
+    <div id="lobbyList" class="lobby-list"></div>
+    <div id="lobbyEmpty" class="lobby-empty hidden" data-i18n="lobbyEmpty">No open games right now.</div>
+    <button class="btn primary" id="lobbyCreate" data-i18n="lobbyCreate">Create a game</button>
+    <button class="btn ghost" id="lobbyClose" data-i18n="lobbyClose">Close</button>
+  </div>
+</div>
+
 <div id="fsHint" class="screen fs-screen hidden">
   <div class="modal">
     <div class="modal-emoji">📲</div>
@@ -169,6 +188,7 @@
 <div id="toast"></div>
 <div id="loading" class="hidden"><div class="spinner big"></div></div>
 
+<script src="js/vendor/mqtt.min.js"></script>
 <script src="js/vendor/peerjs.min.js"></script>
 <script type="module" src="js/game.js"></script>
 </body>

@@ -19,6 +19,7 @@ import { computeView, buildBackground, render, Fx } from './draw.js';
 import { Sfx } from './sound.js';
 import { t, applyDom, setLang, getLang } from './i18n.js';
 import { P2P, randomCode } from './p2p.js';
+import { Lobby } from './lobby.js';
 
 const $ = (id) => document.getElementById(id);
 const DT = 1 / 60;
@@ -61,6 +62,10 @@ const el = {
   btnFsHud: $('btnFsHud'),
   fsHint: $('fsHint'),
   fsOk: $('fsOk'),
+  btnLobby: $('btnLobby'),
+  ovLobby: $('ovLobby'),
+  lobbyList: $('lobbyList'),
+  lobbyEmpty: $('lobbyEmpty'),
   serveCue: $('serveCue'),
   powerActs: $('powerActs'),
   powerFill: $('powerFill'),
@@ -69,6 +74,10 @@ const el = {
 };
 
 const sfx = new Sfx();
+
+const lobby = new Lobby((rooms) => {
+  if (!el.ovLobby.classList.contains('hidden')) renderLobby(rooms);
+});
 
 let view = null;
 let bg = null;
@@ -99,6 +108,7 @@ const power = { shown: 0, energy: 0 };
 
 const p2p = new P2P();
 let p2pHosting = false;
+let pendingRoom = '';
 let hostName = 'Player';
 let guestName = 'Rival';
 let hostTick = 0;
@@ -368,6 +378,7 @@ function startSolo(opts = {}) {
 
 function startOnline(m) {
   sfx.init();
+  lobby.clearRoom();
   mode = 'online';
   paused = false;
   net.side = m.side;
@@ -418,6 +429,7 @@ function showMatchUi() {
 }
 
 function goMenu() {
+  lobby.clearRoom();
   disconnect();
   mode = 'menu';
   paused = false;
@@ -525,6 +537,7 @@ function onHostMsg(m) {
 }
 
 function startHostMatch() {
+  lobby.clearRoom();
   startSolo({ host: true, names: [hostName, guestName] });
   p2p.send({ t: 'start', side: 1, names: [hostName, guestName] });
 }
@@ -1214,6 +1227,74 @@ function showWait(code) {
   url.searchParams.set('room', code);
   el.linkView.value = url.toString();
   sfx.click();
+  if (!IS_WS) lobby.publishRoom(code, hostName || S.names[0] || 'Player');
+}
+
+function showJoinCard(code) {
+  pendingRoom = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  el.joinCode.textContent = pendingRoom || '····';
+  el.cardMain.classList.add('hidden');
+  el.cardWait.classList.add('hidden');
+  el.cardJoin.classList.remove('hidden');
+  el.menu.classList.remove('hidden');
+  el.inName2.value = savedName();
+}
+
+function openLobby() {
+  sfx.init();
+  el.ovLobby.classList.remove('hidden');
+  renderLobby(lobby.snapshot());
+  lobby.connect();
+}
+
+function closeLobby() {
+  el.ovLobby.classList.add('hidden');
+}
+
+function renderLobby(rooms) {
+  el.lobbyList.textContent = '';
+  if (lobby.failed) {
+    el.lobbyEmpty.textContent = t('lobbyUnavailable');
+    el.lobbyEmpty.classList.remove('hidden');
+    return;
+  }
+  if (!rooms.length) {
+    el.lobbyEmpty.textContent = t(lobby.connected ? 'lobbyEmpty' : 'lobbyLooking');
+    el.lobbyEmpty.classList.remove('hidden');
+    return;
+  }
+  el.lobbyEmpty.classList.add('hidden');
+  const now = Date.now();
+  for (const r of rooms) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'lobby-row';
+
+    const ava = document.createElement('span');
+    ava.className = 'lobby-ava';
+    ava.textContent = '🏐';
+
+    const info = document.createElement('span');
+    info.className = 'lobby-info';
+    const nm = document.createElement('b');
+    nm.textContent = r.name;
+    const sub = document.createElement('small');
+    const sec = Math.max(0, Math.round((now - r.ts) / 1000));
+    const age = sec < 15 ? t('lobbyJustNow') : `${sec} ${t('lobbyAgo')}`;
+    sub.textContent = `${r.code} · 1/2 · ${age}`;
+    info.append(nm, sub);
+
+    const go = document.createElement('span');
+    go.className = 'lobby-go';
+    go.textContent = t('lobbyJoin');
+
+    row.append(ava, info, go);
+    row.addEventListener('click', () => {
+      closeLobby();
+      showJoinCard(r.code);
+    });
+    el.lobbyList.appendChild(row);
+  }
 }
 
 function copyLink() {
@@ -1267,11 +1348,7 @@ function setup() {
   el.inName2.value = saved;
 
   const room = (STORE.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (room) {
-    el.joinCode.textContent = room;
-    el.cardMain.classList.add('hidden');
-    el.cardJoin.classList.remove('hidden');
-  }
+  if (room) pendingRoom = room;
 
   $('btnCreate').addEventListener('click', () => {
     sfx.init();
@@ -1293,6 +1370,17 @@ function setup() {
     startSolo();
   });
 
+  el.btnLobby.addEventListener('click', openLobby);
+  $('lobbyClose').addEventListener('click', closeLobby);
+  $('lobbyCreate').addEventListener('click', () => {
+    closeLobby();
+    $('btnCreate').click();
+  });
+  $('lobbyRefresh').addEventListener('click', () => {
+    lobby.refresh();
+    renderLobby(lobby.snapshot());
+  });
+
   $('btnJoin').addEventListener('click', () => {
     const code = normalizeCode(el.inCode.value);
     if (code.length < 3) {
@@ -1311,8 +1399,8 @@ function setup() {
     const name = nameFromInput(el.inName2);
     rememberName(name);
     autoFullscreen();
-    if (IS_WS) connect(room, name);
-    else joinRoomP2P(room, name);
+    if (IS_WS) connect(pendingRoom, name);
+    else joinRoomP2P(pendingRoom, name);
   });
 
   $('btnHome').addEventListener('click', () => {
@@ -1375,6 +1463,7 @@ function setup() {
       setNames();
     }
     if (mode === 'menu') S.names = [t('you'), t('rival')];
+    if (!el.ovLobby.classList.contains('hidden')) renderLobby(lobby.snapshot());
     updateHudState(0);
     sfx.init();
     sfx.click();
@@ -1455,6 +1544,7 @@ function setup() {
     { passive: true },
   );
 
+  window.addEventListener('pagehide', () => lobby.clearRoom());
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 
@@ -1487,9 +1577,7 @@ requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
-if (STORE.room) {
-  el.cardJoin.classList.remove('hidden');
-}
+if (STORE.room) showJoinCard(STORE.room);
 
 // handy for debugging from the console
 window.__vb = {
@@ -1508,6 +1596,7 @@ window.__vb = {
   doServe,
   startSolo,
   sfx,
+  lobby,
   toggleFullscreen,
   showFsHint,
   isStandalone,
