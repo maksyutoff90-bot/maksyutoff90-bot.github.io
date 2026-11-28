@@ -1148,7 +1148,12 @@ function autoFullscreen() {
   toggleFullscreen();
 }
 
+function isTypingTarget(t) {
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+}
+
 window.addEventListener('keydown', (e) => {
+  if (isTypingTarget(e.target)) return;
   sfx.init();
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     queueJump();
@@ -1168,6 +1173,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('keyup', (e) => {
+  if (isTypingTarget(e.target)) return;
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = false;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = false;
   keysToInput();
@@ -1288,7 +1294,7 @@ function setup() {
   });
 
   $('btnJoin').addEventListener('click', () => {
-    const code = (el.inCode.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const code = normalizeCode(el.inCode.value);
     if (code.length < 3) {
       toast(t('enterCode'));
       el.inCode.focus();
@@ -1324,8 +1330,29 @@ function setup() {
     document.body.classList.add('rotate-ok');
   });
 
+  const CYR = {
+    А: 'A', В: 'B', С: 'C', Е: 'E', Н: 'H', К: 'K', М: 'M', О: 'O',
+    Р: 'P', Т: 'T', Х: 'X', У: 'Y', З: '3', Б: 'B', Г: 'G', Д: 'D',
+    Ж: 'J', И: 'I', Й: 'J', Л: 'L', П: 'P', Ф: 'F', Ц: 'C', Ч: '4',
+    Ш: 'W', Щ: 'W', Ъ: '', Ы: 'Y', Ь: '', Э: 'E', Ю: 'U', Я: 'R',
+  };
+  const normalizeCode = (raw) =>
+    [...String(raw || '').toUpperCase()]
+      .map((ch) => (CYR[ch] != null ? CYR[ch] : ch))
+      .join('')
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 6);
+
   el.inCode.addEventListener('input', () => {
-    el.inCode.value = el.inCode.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const v = normalizeCode(el.inCode.value);
+    if (el.inCode.value !== v) el.inCode.value = v;
+  });
+
+  el.inCode.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $('btnJoin').click();
+    }
   });
 
   el.btnSound.addEventListener('click', () => {
