@@ -223,7 +223,8 @@ function toggleFullscreen() {
 }
 
 function maybeAutoFullscreen() {
-  if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
+  // iOS Safari has no element fullscreen; Android/Chrome can hide the browser UI.
+  if (!/Android/i.test(navigator.userAgent)) return;
   if (isStandalone() || fsElement()) return;
   requestFullscreen(true);
 }
