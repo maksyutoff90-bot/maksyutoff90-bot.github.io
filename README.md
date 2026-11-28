@@ -9,4 +9,6 @@ A 1v1 beach volleyball duel for two phones. Create a game, send the link, and pl
 - Block hits near the net charge **energy**. When the bar is full, pick one of three powers: **Fireball**, **Ball clone** (splits the ball into two real balls), or **Invisibility**.
 - First to 7 points wins. English by default, Russian with the EN/RU button.
 
+**Fullscreen:** use the ⛶ button (Android/desktop) or, on iPhone, Share → Add to Home Screen — the game then launches as a fullscreen PWA.
+
 Built with plain Canvas 2D + Web Audio. Music and sound are generated live in the browser.

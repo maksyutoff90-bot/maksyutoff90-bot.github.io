@@ -57,6 +57,10 @@ const el = {
   resNote: $('resNote'),
   btnSound: $('btnSound'),
   toast: $('toast'),
+  btnFsMenu: $('btnFsMenu'),
+  btnFsHud: $('btnFsHud'),
+  fsHint: $('fsHint'),
+  fsOk: $('fsOk'),
   serveCue: $('serveCue'),
   powerActs: $('powerActs'),
   powerFill: $('powerFill'),
@@ -1068,6 +1072,87 @@ function keysToInput() {
   S.input.mx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
 }
 
+/* ---------------------------------------------------------------- fullscreen */
+
+const isIOS =
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function isStandalone() {
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    navigator.standalone === true
+  );
+}
+
+function fsElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function canNativeFs() {
+  const el = document.documentElement;
+  return !!(el.requestFullscreen || el.webkitRequestFullscreen);
+}
+
+async function toggleFullscreen() {
+  sfx.init();
+  if (fsElement()) {
+    try {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    } catch {}
+    return;
+  }
+  if (isStandalone()) {
+    toast(t('fsAlready'));
+    return;
+  }
+  if (!canNativeFs()) {
+    if (isIOS) showFsHint();
+    else toast(t('fsUnavailable'));
+    return;
+  }
+  try {
+    const el = document.documentElement;
+    if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+    else el.webkitRequestFullscreen();
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch {}
+  } catch {
+    if (isIOS) showFsHint();
+    else toast(t('fsUnavailable'));
+  }
+}
+
+function showFsHint() {
+  if (isStandalone()) {
+    toast(t('fsAlready'));
+    return;
+  }
+  try {
+    localStorage.setItem('vb.fsHint', '1');
+  } catch {}
+  el.fsHint.classList.remove('hidden');
+}
+
+function autoFullscreen() {
+  if (isStandalone()) return;
+  if (!window.matchMedia('(pointer: coarse)').matches) return;
+  if (isIOS) {
+    let seen = false;
+    try {
+      seen = localStorage.getItem('vb.fsHint') === '1';
+    } catch {}
+    if (!seen) showFsHint();
+    return;
+  }
+  toggleFullscreen();
+}
+
 window.addEventListener('keydown', (e) => {
   sfx.init();
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
@@ -1189,6 +1274,7 @@ function setup() {
 
   $('btnCreate').addEventListener('click', () => {
     sfx.init();
+    autoFullscreen();
     const name = nameFromInput(el.inName);
     rememberName(name);
     if (IS_WS) {
@@ -1200,6 +1286,7 @@ function setup() {
   });
 
   $('btnBot').addEventListener('click', () => {
+    autoFullscreen();
     const name = nameFromInput(el.inName);
     rememberName(name);
     startSolo();
@@ -1214,6 +1301,7 @@ function setup() {
     }
     const name = nameFromInput(el.inName);
     rememberName(name);
+    autoFullscreen();
     if (IS_WS) connect(code, name);
     else joinRoomP2P(code, name);
   });
@@ -1221,6 +1309,7 @@ function setup() {
   $('btnAccept').addEventListener('click', () => {
     const name = nameFromInput(el.inName2);
     rememberName(name);
+    autoFullscreen();
     if (IS_WS) connect(room, name);
     else joinRoomP2P(room, name);
   });
@@ -1251,6 +1340,10 @@ function setup() {
     sfx.click();
   });
   el.btnSound.textContent = sfx.on ? '🔊' : '🔇';
+
+  el.btnFsMenu.addEventListener('click', toggleFullscreen);
+  el.btnFsHud.addEventListener('click', toggleFullscreen);
+  el.fsOk.addEventListener('click', () => el.fsHint.classList.add('hidden'));
 
   $('btnLang').addEventListener('click', () => {
     setLang(getLang() === 'en' ? 'ru' : 'en');
@@ -1369,6 +1462,9 @@ resize();
 fx = new Fx();
 world = emptyWorld();
 requestAnimationFrame(frame);
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 if (STORE.room) {
   el.cardJoin.classList.remove('hidden');
 }
@@ -1390,6 +1486,9 @@ window.__vb = {
   doServe,
   startSolo,
   sfx,
+  toggleFullscreen,
+  showFsHint,
+  isStandalone,
   tick(n = 60) {
     for (let i = 0; i < n; i++) fixedStep(DT);
   },

@@ -6,6 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Volley">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <meta name="theme-color" content="#150a2b">
 <meta name="description" content="Beach volleyball at sunset — play 1v1 with a friend straight from your phone.">
 <title>Beach Volleyball · Sunset Duel</title>
@@ -30,6 +33,7 @@
       </div>
     </div>
     <div class="hud-btns">
+      <button class="ibtn" id="btnFsHud" data-i18n-title="fsBtn" title="Fullscreen">⛶</button>
       <button class="ibtn" id="btnSound" title="Sound">🔊</button>
       <button class="ibtn" id="btnPause" title="Menu">☰</button>
     </div>
@@ -63,6 +67,7 @@
 
 <!-- ---------------------------------------------------------- menu -->
 <div id="menu" class="screen">
+  <button class="fs-btn" id="btnFsMenu" data-i18n-title="fsBtn" title="Fullscreen">⛶</button>
   <button class="lang-btn" id="btnLang">RU</button>
   <div class="menu-wrap">
     <header class="brand">
@@ -150,6 +155,15 @@
   <h2 data-i18n="rotateTitle">Rotate your phone</h2>
   <p data-i18n="rotateSub">The game feels better in landscape</p>
   <button class="btn ghost small" id="btnRotateOk" data-i18n="rotateOk">Play anyway</button>
+</div>
+
+<div id="fsHint" class="screen fs-screen hidden">
+  <div class="modal">
+    <div class="modal-emoji">📲</div>
+    <h2 data-i18n="fsTitle">Fullscreen on iPhone</h2>
+    <p class="fs-steps" data-i18n-html="fsSteps">Safari cannot hide its toolbars inside a tab. Tap <b>Share</b> ⬆️ → <b>Add to Home Screen</b>, then open the game from the icon — it launches full screen.</p>
+    <button class="btn primary" id="fsOk" data-i18n="fsOk">Got it</button>
+  </div>
 </div>
 
 <div id="toast"></div>

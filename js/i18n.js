@@ -83,6 +83,12 @@ const DICT = {
     peerDisc: 'Opponent disconnected',
     noPeer: 'Network module failed to load',
     cloneServe: 'Ball clone works during the rally.',
+    fsTitle: 'Fullscreen on iPhone',
+    fsSteps: 'Safari cannot hide its toolbars inside a tab. Tap <b>Share</b> ⬆️ → <b>Add to Home Screen</b>, then open the game from the icon — it launches full screen.',
+    fsOk: 'Got it',
+    fsAlready: 'Already fullscreen',
+    fsBtn: 'Fullscreen',
+    fsUnavailable: 'Fullscreen is not available here',
   },
   ru: {
     brand1: 'ПЛЯЖНЫЙ',
@@ -167,6 +173,12 @@ const DICT = {
     peerDisc: 'Соперник отключился',
     noPeer: 'Не удалось загрузить сетевой модуль',
     cloneServe: 'Клон мяча доступен в розыгрыше.',
+    fsTitle: 'Полный экран на iPhone',
+    fsSteps: 'Safari не скрывает панели внутри вкладки. Нажми <b>Поделиться</b> ⬆️ → <b>На экран «Домой»</b>, затем открой игру с иконки — она запустится на весь экран.',
+    fsOk: 'Понятно',
+    fsAlready: 'Уже на весь экран',
+    fsBtn: 'Во весь экран',
+    fsUnavailable: 'Полный экран здесь недоступен',
   },
 };
 

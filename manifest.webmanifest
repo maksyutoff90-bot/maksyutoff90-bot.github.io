@@ -1,0 +1,16 @@
+{
+  "name": "Beach Volleyball · Sunset Duel",
+  "short_name": "Volley",
+  "description": "A sunset beach volleyball duel for two phones.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#150a2b",
+  "theme_color": "#150a2b",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
