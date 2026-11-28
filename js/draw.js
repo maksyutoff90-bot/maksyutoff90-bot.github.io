@@ -1,4 +1,5 @@
 import { W, NET_X, NET_TOP, BALL_R, clamp } from '../shared/sim.js';
+import { t } from './i18n.js';
 
 /* ------------------------------------------------------------------ utils */
 
@@ -877,7 +878,7 @@ export class Fx {
     this.emojis.push({ x, y, e, life: 1.9, max: 1.9, drift: (Math.random() - 0.5) * 30 });
   }
 
-  confetti() {
+  celebrate() {
     for (let i = 0; i < 120; i++) {
       this.confetti.push({
         x: Math.random() * W,
@@ -1045,7 +1046,7 @@ function drawServeCue(ctx, view, ball, phaseT, now) {
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(255,235,190,0.75)';
   ctx.letterSpacing = '2px';
-  ctx.fillText('ПОДАЧА', x, y - r - 26);
+  ctx.fillText(t('serve'), x, y - r - 26);
   ctx.restore();
 }
 
@@ -1216,6 +1217,6 @@ export function drawControls(ctx, view, ui, now) {
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   ctx.font = `700 ${Math.round(Math.min(12, w * 0.02))}px -apple-system, system-ui, sans-serif`;
   ctx.textBaseline = 'top';
-  ctx.fillText('ПРЫЖОК', bx, by + jr + 7);
+  ctx.fillText(t('jump'), bx, by + jr + 7);
   ctx.restore();
 }

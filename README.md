@@ -1,11 +1,12 @@
-﻿# Пляжный волейбол 🏐
+﻿# Beach Volleyball — Sunset Duel 🏐
 
-Дуэль на закате — 1 на 1, до 7 очков.
+Play: **https://maksyutoff90-bot.github.io/**
 
-Открой игру: https://maksyutoff90-bot.github.io/
+A 1v1 beach volleyball duel for two phones. Create a game, send the link, and play — the match runs peer-to-peer (WebRTC), no server required.
 
-Создай игру, отправь ссылку второму игроку — матч идёт напрямую между телефонами (WebRTC).
+- Move with the joystick on the left, tap the right side to jump.
+- You hit the ball automatically — position yourself and time the jump.
+- Block hits near the net charge **energy**. When the bar is full, pick one of three powers: **Fireball**, **Clone**, or **Invisibility**.
+- First to 7 points wins. English by default, Russian with the EN/RU button.
 
-Способности: при блок-ударах копится энергия. Когда полоса полная — выбери огненный мяч, двойника или невидимость.
-
-Управление: джойстик слева, прыжок — тап справа. Мяч отбивается сам.
+Built with plain Canvas 2D + Web Audio. Music and sound are generated live in the browser.

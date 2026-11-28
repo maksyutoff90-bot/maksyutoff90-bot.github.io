@@ -17,6 +17,7 @@ import { createBot, botInput } from '../shared/bot.js';
 import { makeSnapshot } from '../shared/proto.js';
 import { computeView, buildBackground, render, Fx } from './draw.js';
 import { Sfx } from './sound.js';
+import { t, applyDom, setLang, getLang } from './i18n.js';
 import { P2P, randomCode } from './p2p.js';
 
 const $ = (id) => document.getElementById(id);
@@ -80,7 +81,7 @@ let banner = null;
 
 const S = {
   input: { mx: 0, jump: false },
-  names: ['Игрок', 'Соперник'],
+  names: ['You', 'Rival'],
 };
 
 const ui = {
@@ -94,8 +95,8 @@ const power = { shown: 0, energy: 0 };
 
 const p2p = new P2P();
 let p2pHosting = false;
-let hostName = 'Игрок';
-let guestName = 'Соперник';
+let hostName = 'Player';
+let guestName = 'Rival';
 let hostTick = 0;
 let hostEv = [];
 const remote = { input: { mx: 0, jump: false }, ack: 0 };
@@ -175,7 +176,7 @@ const net = {
   open: false,
   side: 0,
   code: '',
-  names: ['Игрок', 'Соперник'],
+  names: ['You', 'Rival'],
   pred: null,
   pending: [],
   seq: 0,
@@ -231,7 +232,7 @@ function disconnect() {
 function connect(roomCode, name) {
   disconnect();
   net.intentional = false;
-  S.names[0] = name || 'Игрок';
+  S.names[0] = name || 'Player';
   const ws = new WebSocket(wsUrl());
   net.ws = ws;
   net.open = false;
@@ -239,9 +240,9 @@ function connect(roomCode, name) {
   ws.onopen = () => {
     net.open = true;
     try {
-      ws.send(JSON.stringify({ t: 'hello', room: roomCode || '', name: name || 'Игрок' }));
+      ws.send(JSON.stringify({ t: 'hello', room: roomCode || '', name: name || 'Player' }));
     } catch {}
-    toast('Подключаемся…');
+    toast(t('connecting'));
   };
 
   ws.onmessage = (e) => {
@@ -257,7 +258,7 @@ function connect(roomCode, name) {
   ws.onclose = () => {
     net.open = false;
     if (!net.intentional && mode === 'online') {
-      toast('Соединение потеряно');
+      toast(t('connLost'));
       goMenu();
     }
   };
@@ -288,7 +289,7 @@ function onNet(m) {
     case 'peer': {
       net.names = m.names;
       S.names = m.names.slice();
-      toast('Соперник подключился!');
+      toast(t('peerJoined'));
       break;
     }
     case 'start': {
@@ -306,7 +307,7 @@ function onNet(m) {
       break;
     }
     case 'left': {
-      toast('Соперник вышел');
+      toast(t('peerLeft'));
       break;
     }
     case 'menu': {
@@ -314,12 +315,12 @@ function onNet(m) {
       break;
     }
     case 'full': {
-      toast('Комната уже заполнена');
+      toast(t('roomFull'));
       goMenu();
       break;
     }
     case 'error': {
-      toast(m.msg || 'Ошибка соединения');
+      toast(m.msg || t('connLost'));
       break;
     }
   }
@@ -336,7 +337,7 @@ function startSolo(opts = {}) {
   p2pHosting = host;
   solo = createState(0);
   bot = host ? null : createBot(0.62, 1);
-  S.names = opts.names || (host ? [hostName, guestName] : ['Ты', 'Бот']);
+  S.names = opts.names || (host ? [hostName, guestName] : [t('you'), t('botName')]);
   remote.input.mx = 0;
   remote.input.jump = false;
   remote.ack = 0;
@@ -353,9 +354,9 @@ function startSolo(opts = {}) {
   showMatchUi();
   setNames();
   setScore([0, 0], false);
-  banner = { text: 'МАТЧ!', life: 1.3 };
+  banner = { text: t('bannerMatch'), life: 1.3 };
   hint(
-    host ? 'Ты слева · соперник справа' : 'Джойстик слева · прыжок тапом справа',
+    host ? t('hintHost') : t('hintStick'),
     3600,
   );
 }
@@ -396,8 +397,8 @@ function startOnline(m) {
   showMatchUi();
   setNames();
   setScore([0, 0], false);
-  banner = { text: 'МАТЧ!', life: 1.3 };
-  hint(m.side === 0 ? 'Ты слева · удачи!' : 'Ты справа · удачи!', 3000);
+  banner = { text: t('bannerMatch'), life: 1.3 };
+  hint(m.side === 0 ? t('hintLeft') : t('hintRight'), 3000);
 }
 
 function showMatchUi() {
@@ -435,7 +436,7 @@ function goMenu() {
 
 async function createRoomP2P(name) {
   hostName = name;
-  toast('Создаём комнату…', 2500);
+  toast(t('creating'), 2500);
   for (let i = 0; i < 5; i++) {
     const code = randomCode(5);
     try {
@@ -449,18 +450,18 @@ async function createRoomP2P(name) {
     } catch (e) {
       if (e && (e.type === 'unavailable-id' || String(e).includes('unavailable'))) continue;
       console.warn(e);
-      toast('Не удалось создать комнату. Проверь интернет.');
+      toast(t('createFail'));
       goMenu();
       return;
     }
   }
-  toast('Не удалось создать комнату, попробуй ещё раз');
+  toast(t('createFailRetry'));
   goMenu();
 }
 
 async function joinRoomP2P(code, name) {
   guestName = name;
-  toast('Подключаемся к комнате…', 6000);
+  toast(t('connecting'), 6000);
   try {
     await p2p.join(code);
     p2p.onMsg = (m) => onNet(m);
@@ -469,7 +470,7 @@ async function joinRoomP2P(code, name) {
     p2p.send({ t: 'hello', name });
   } catch (e) {
     console.warn(e);
-    toast('Не удалось подключиться. Проверь код или попроси новую ссылку.');
+    toast(t('joinFail'));
     goMenu();
   }
 }
@@ -478,7 +479,7 @@ function onHostMsg(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
     case 'hello': {
-      guestName = String(m.name || 'Соперник').slice(0, 16) || 'Соперник';
+      guestName = String(m.name || 'Rival').slice(0, 16) || 'Rival';
       startHostMatch();
       break;
     }
@@ -510,7 +511,7 @@ function onHostMsg(m) {
       break;
     }
     case 'bye': {
-      toast('Соперник вышел');
+      toast(t('peerLeft'));
       goMenu();
       break;
     }
@@ -524,13 +525,13 @@ function startHostMatch() {
 
 function onPeerClosed() {
   if (mode === 'menu') return;
-  toast('Соперник отключился');
+  toast(t('peerDisc'));
   goMenu();
 }
 
 function setNames() {
-  el.name0.textContent = S.names[0] || 'Игрок 1';
-  el.name1.textContent = S.names[1] || 'Игрок 2';
+  el.name0.textContent = S.names[0] || 'Player 1';
+  el.name1.textContent = S.names[1] || 'Player 2';
 }
 
 function setScore(sc, bump = true) {
@@ -652,17 +653,15 @@ function showResult(winnerSide) {
   ui.playing = false;
   el.hud.classList.add('hidden');
   el.resEmoji.textContent = won ? '🏆' : '💔';
-  el.resTitle.textContent = won ? 'Победа!' : 'В этот раз нет';
+  el.resTitle.textContent = won ? t('resultWin') : t('resultLose');
   el.resScore.textContent = `${world.score[0]} : ${world.score[1]}`;
   el.resNote.textContent =
-    mode === 'solo' && !p2pHosting
-      ? 'Сыграй ещё — бот уже размялся.'
-      : '«Ещё раз» начнёт новый матч у обоих игроков.';
+    mode === 'solo' && !p2pHosting ? t('resNoteBot') : t('resNoteOnline');
   el.result.classList.remove('hidden');
   document.body.classList.remove('playing');
   if (won) {
     sfx.win();
-    fx.confetti();
+    fx.celebrate();
     shake = 7;
   } else {
     sfx.lose();
@@ -716,11 +715,11 @@ function handleEvent(ev) {
       const good = ev.s === mySide;
       if (mode === 'solo') {
         banner = {
-          text: good ? 'ТВОЁ ОЧКО!' : p2pHosting ? 'ОЧКО СОПЕРНИКУ' : 'БОТ ЗАБИЛ',
+          text: good ? t('bannerPoint') : p2pHosting ? t('bannerRival') : t('bannerBot'),
           life: 1.5,
         };
       } else {
-        banner = { text: good ? 'ТВОЁ ОЧКО!' : 'ОЧКО СОПЕРНИКУ', life: 1.5 };
+        banner = { text: good ? t('bannerPoint') : t('bannerRival'), life: 1.5 };
       }
       if (ev.sc) {
         setScore(ev.sc, true);
@@ -733,7 +732,7 @@ function handleEvent(ev) {
     case 'block': {
       fx.ring(ev.x, ev.y, '120,235,255', 64);
       fx.spark(ev.x, ev.y, 16, '140,240,255');
-      fx.text(ev.x, ev.y + 40, '+ЭНЕРГИЯ', '#7de8ff', 20);
+      fx.text(ev.x, ev.y + 40, t('fxEnergy'), '#7de8ff', 20);
       shake = Math.max(shake, 8);
       sfx.block();
       break;
@@ -744,15 +743,15 @@ function handleEvent(ev) {
       if (ev.a === 'fire') {
         fx.ring(px, 150, '255,160,70', 90);
         fx.spark(px, 150, 22, '255,150,60');
-        fx.text(px, 200, 'ОГОНЬ!', '#ffb347', 26);
+        fx.text(px, 200, t('fxFire'), '#ffb347', 26);
       } else if (ev.a === 'invis') {
         fx.ring(px, 90, '190,160,255', 80);
         fx.spark(px, 100, 16, '200,170,255');
-        fx.text(px, 200, 'НЕВИДИМКА!', '#c9a6ff', 24);
+        fx.text(px, 200, t('fxInvis'), '#c9a6ff', 24);
       } else {
         fx.ring(px, 90, '120,235,255', 84);
         fx.spark(px, 100, 16, '140,240,255');
-        fx.text(px, 200, 'ДВОЙНИК!', '#7de8ff', 24);
+        fx.text(px, 200, t('fxClone'), '#7de8ff', 24);
       }
       sfx.power(ev.a);
       break;
@@ -954,10 +953,10 @@ function updateHudState(dt) {
   el.powerBar.classList.toggle('ready', ready);
   el.powerLabel.classList.toggle('ready', ready);
   el.powerLabel.textContent = ready
-    ? 'ВЫБЕРИ СПОСОБНОСТЬ'
+    ? t('chooseAbility')
     : energy >= 100
-      ? 'ЭНЕРГИЯ ГОТОВА'
-      : 'ЭНЕРГИЯ БЛОКА';
+      ? t('energyReady')
+      : t('energy');
   el.serveCue.classList.toggle('hidden', !(playing && !paused && canServe()));
 }
 
@@ -1085,7 +1084,7 @@ function rememberName(n) {
 
 function nameFromInput(node) {
   const v = (node.value || '').trim().slice(0, 16);
-  return v || 'Игрок';
+  return v || 'Player';
 }
 
 function showWait(code) {
@@ -1101,7 +1100,7 @@ function showWait(code) {
 
 function copyLink() {
   const url = el.linkView.value;
-  const done = () => toast('Ссылка скопирована 📋');
+  const done = () => toast(t('copied'));
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(url).then(done).catch(() => fallbackCopy(url, done));
   } else {
@@ -1115,7 +1114,7 @@ function fallbackCopy(text, done) {
     document.execCommand('copy');
     done();
   } catch {
-    toast('Скопируй ссылку вручную');
+    toast(t('copyManual'));
   }
 }
 
@@ -1124,8 +1123,8 @@ function shareLink() {
   if (navigator.share) {
     navigator
       .share({
-        title: 'Пляжный волейбол',
-        text: 'Сыграем? Открой ссылку 🏐',
+        title: t('shareTitle'),
+        text: t('shareText'),
         url,
       })
       .catch(() => {});
@@ -1161,7 +1160,7 @@ function setup() {
     const name = nameFromInput(el.inName);
     rememberName(name);
     if (IS_WS) {
-      toast('Создаём комнату…', 1400);
+      toast(t('creating'), 1400);
       connect('', name);
     } else {
       createRoomP2P(name);
@@ -1177,7 +1176,7 @@ function setup() {
   $('btnJoin').addEventListener('click', () => {
     const code = (el.inCode.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length < 3) {
-      toast('Введи код комнаты');
+      toast(t('enterCode'));
       el.inCode.focus();
       return;
     }
@@ -1221,6 +1220,19 @@ function setup() {
   });
   el.btnSound.textContent = sfx.on ? '🔊' : '🔇';
 
+  $('btnLang').addEventListener('click', () => {
+    setLang(getLang() === 'en' ? 'ru' : 'en');
+    if (mode === 'solo' && !p2pHosting) {
+      if (S.names[0] === 'You' || S.names[0] === 'Ты') S.names[0] = t('you');
+      S.names[1] = t('botName');
+      setNames();
+    }
+    if (mode === 'menu') S.names = [t('you'), t('rival')];
+    updateHudState(0);
+    sfx.init();
+    sfx.click();
+  });
+
   el.serveCue.addEventListener('click', (e) => {
     e.stopPropagation();
     doServe();
@@ -1255,7 +1267,7 @@ function setup() {
       else startSolo();
     } else if (mode === 'online') {
       send({ t: 'rematch' });
-      toast('Новый матч…', 1200);
+      toast(t('newMatch'), 1200);
     }
   });
   $('btnQuit').addEventListener('click', () => {
@@ -1320,6 +1332,7 @@ function resize() {
 /* ---------------------------------------------------------------- boot */
 
 setup();
+applyDom();
 resize();
 fx = new Fx();
 world = emptyWorld();
@@ -1344,6 +1357,7 @@ window.__vb = {
   usePower,
   doServe,
   startSolo,
+  sfx,
   tick(n = 60) {
     for (let i = 0; i < n; i++) fixedStep(DT);
   },
