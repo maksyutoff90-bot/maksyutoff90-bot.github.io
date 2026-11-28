@@ -281,6 +281,12 @@ function resetMatchVars() {
   renderer.resetTrail();
 }
 
+function controlHint() {
+  return renderer.view.orient === 'h'
+    ? 'Веди мышью или пальцем вверх-вниз.'
+    : 'Веди пальцем влево-вправо.';
+}
+
 function startBot(name) {
   cleanupNet();
   log('start bot');
@@ -299,7 +305,7 @@ function startBot(name) {
   showGameChrome(false);
   rememberName(names[0]);
   sound.play('start');
-  toast('Твоя ракетка — голубая. Поехали!', 2200);
+  toast(`Твоя ракетка — голубая. ${controlHint()}`, 3800);
 }
 
 function startHostMatch() {
@@ -321,7 +327,7 @@ function startHostMatch() {
   showGameChrome(true);
   p2p.send({ t: 'welcome', names, side: 1, best: WIN_SCORE });
   sound.play('start');
-  toast('Матч начался. Твоя ракетка — голубая.', 2400);
+  toast(`Твоя ракетка — голубая. ${controlHint()}`, 3800);
 }
 
 function startGuestMatch(welcome) {
@@ -348,7 +354,7 @@ function startGuestMatch(welcome) {
   hideResult();
   showGameChrome(true);
   sound.play('start');
-  toast('Матч начался. Твоя ракетка — розовая.', 2400);
+  toast(`Твоя ракетка — розовая. ${controlHint()}`, 3800);
 }
 
 function scheduleResult(winner, scores) {
