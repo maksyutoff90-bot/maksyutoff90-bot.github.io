@@ -966,6 +966,12 @@ let botServeT = 1.1;
 
 function frame(now) {
   requestAnimationFrame(frame);
+  if (
+    view &&
+    (Math.abs(window.innerWidth - view.w) > 1 || Math.abs(window.innerHeight - view.h) > 1)
+  ) {
+    resize();
+  }
   const dt = Math.min(0.08, Math.max(0, (now - lastT) / 1000));
   lastT = now;
   acc += dt;

@@ -52,8 +52,8 @@ const THEMES = [
 /* ------------------------------------------------------------------ view */
 
 export function computeView(canvas) {
-  const w = canvas.clientWidth || window.innerWidth;
-  const h = canvas.clientHeight || window.innerHeight;
+  const w = window.innerWidth || canvas.clientWidth || 360;
+  const h = window.innerHeight || canvas.clientHeight || 640;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const groundY = h * 0.84;
   const scale = Math.min(w / W, groundY / 500);
