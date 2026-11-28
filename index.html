@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#150a2b">
+<meta name="description" content="Пляжный волейбол на закате — играй с телефона вдвоём по ссылке.">
+<title>Пляжный волейбол · Дуэль на закате</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23fff8ec'/%3E%3Cpath d='M8 32 Q50 62 92 32 M8 68 Q50 38 92 68 M50 4 Q30 50 50 96' fill='none' stroke='%232b4cff' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<!-- ---------------------------------------------------------- in game -->
+<div id="hud" class="hidden">
+  <div class="hud-row">
+    <div class="scoreboard">
+      <div class="pside">
+        <span class="pname" id="name0">Ты</span>
+        <span class="pscore" id="score0">0</span>
+      </div>
+      <span class="pdot">:</span>
+      <div class="pside rev">
+        <span class="pscore" id="score1">0</span>
+        <span class="pname" id="name1">Соперник</span>
+      </div>
+    </div>
+    <div class="hud-btns">
+      <button class="ibtn" id="btnSound" title="Звук">🔊</button>
+      <button class="ibtn" id="btnPause" title="Меню">☰</button>
+    </div>
+  </div>
+  <div class="emoji-bar" id="emojiBar">
+    <button data-e="❤️">❤️</button>
+    <button data-e="🔥">🔥</button>
+    <button data-e="😂">😂</button>
+    <button data-e="😱">😱</button>
+  </div>
+
+  <button class="serve-cue hidden" id="serveCue">
+    <span class="cue-icon">👆</span>
+    <span class="cue-text"><b>Твоя подача</b><em>нажми на экран или кнопку</em></span>
+  </button>
+
+  <div class="power">
+    <div class="power-acts hidden" id="powerActs">
+      <button data-a="fire" title="Огненный быстрый мяч"><span>🔥</span><em>Огонь</em></button>
+      <button data-a="clone" title="Раздвоение"><span>👥</span><em>Двойник</em></button>
+      <button data-a="invis" title="Невидимость"><span>👻</span><em>Невидимка</em></button>
+    </div>
+    <div class="power-label" id="powerLabel">ЭНЕРГИЯ БЛОКА</div>
+    <div class="power-bar" id="powerBar">
+      <div class="power-fill" id="powerFill"></div>
+    </div>
+  </div>
+
+  <div class="match-hint" id="matchHint"></div>
+</div>
+
+<!-- ---------------------------------------------------------- menu -->
+<div id="menu" class="screen">
+  <div class="menu-wrap">
+    <header class="brand">
+      <div class="brand-ball">🏐</div>
+      <h1>ПЛЯЖНЫЙ<br><span>ВОЛЕЙБОЛ</span></h1>
+      <p class="tagline">Дуэль на закате · до 7 очков</p>
+    </header>
+
+    <div class="card" id="cardMain">
+      <label class="field">
+        <span>Твоё имя</span>
+        <input id="inName" maxlength="16" placeholder="Игрок" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="btn primary" id="btnCreate">
+        <span class="btn-ico">🌐</span> Создать игру для двоих
+      </button>
+      <button class="btn" id="btnBot">
+        <span class="btn-ico">🤖</span> Тренировка с ботом
+      </button>
+      <div class="or"><span>или войти по коду</span></div>
+      <div class="row">
+        <input id="inCode" class="code" maxlength="6" placeholder="КОД" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <button class="btn small" id="btnJoin">Войти</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="cardWait">
+      <div class="wait-head">
+        <div class="pulse-dot"></div>
+        <div>
+          <h2>Комната готова</h2>
+          <p>Отправь ссылку второму игроку</p>
+        </div>
+      </div>
+      <div class="bigcode" id="codeView">····</div>
+      <div class="linkbox">
+        <input id="linkView" readonly>
+        <button class="mini" id="btnCopy">Копировать</button>
+      </div>
+      <button class="btn primary" id="btnShare"><span class="btn-ico">📤</span> Отправить ссылку</button>
+      <div class="waiting"><span class="spinner"></span> Ждём второго игрока…</div>
+      <button class="btn ghost small" id="btnCancel">Отмена</button>
+    </div>
+
+    <div class="card hidden" id="cardJoin">
+      <div class="invite">🎉 Тебя пригласили в игру!</div>
+      <div class="join-room">Комната <b id="joinCode">····</b></div>
+      <label class="field">
+        <span>Как тебя зовут?</span>
+        <input id="inName2" maxlength="16" placeholder="Игрок" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="btn primary" id="btnAccept">Играть</button>
+      <button class="btn ghost small" id="btnHome">На главную</button>
+    </div>
+
+    <p class="foot-hint">На телефоне — лендскейп. Ходи джойстиком слева, прыгай тапом справа.<br>Мяч отбивается сам — главное успей встать под него.</p>
+  </div>
+</div>
+
+<!-- ---------------------------------------------------------- result / pause -->
+<div id="result" class="screen hidden">
+  <div class="modal">
+    <div class="modal-emoji" id="resEmoji">🏆</div>
+    <h2 id="resTitle">Победа!</h2>
+    <div class="res-score" id="resScore">7 : 0</div>
+    <p class="res-note" id="resNote"></p>
+    <button class="btn primary" id="btnRematch">Ещё раз</button>
+    <button class="btn ghost" id="btnQuit">В меню</button>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="modal">
+    <div class="modal-emoji">🏖️</div>
+    <h2>Пауза</h2>
+    <p class="res-note">В сетевой игре матч не останавливается — соперник продолжает играть.</p>
+    <button class="btn primary" id="btnResume">Продолжить</button>
+    <button class="btn ghost" id="btnLeave">Выйти в меню</button>
+  </div>
+</div>
+
+<!-- ---------------------------------------------------------- misc -->
+<div id="rotate">
+  <div class="rot-phone">📱</div>
+  <h2>Поверни телефон</h2>
+  <p>Играть удобнее в горизонтальном положении</p>
+  <button class="btn ghost small" id="btnRotateOk">Всё равно играть</button>
+</div>
+
+<div id="toast"></div>
+<div id="loading" class="hidden"><div class="spinner big"></div></div>
+
+<script src="js/vendor/peerjs.min.js"></script>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
