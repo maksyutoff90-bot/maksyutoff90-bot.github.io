@@ -82,6 +82,7 @@ const DICT = {
     createFailRetry: "Couldn't create a room, try again",
     peerDisc: 'Opponent disconnected',
     noPeer: 'Network module failed to load',
+    cloneServe: 'Ball clone works during the rally.',
   },
   ru: {
     brand1: 'ПЛЯЖНЫЙ',
@@ -165,6 +166,7 @@ const DICT = {
     createFailRetry: 'Не удалось создать комнату, попробуй ещё раз',
     peerDisc: 'Соперник отключился',
     noPeer: 'Не удалось загрузить сетевой модуль',
+    cloneServe: 'Клон мяча доступен в розыгрыше.',
   },
 };
 

@@ -951,6 +951,13 @@ function doServe() {
 
 function usePower(kind) {
   if (!ui.playing || paused) return;
+  if (kind === 'clone') {
+    const ph = mode === 'solo' ? (solo ? solo.phase : 'play') : net.phase;
+    if (ph !== 'play') {
+      toast(t('cloneServe'));
+      return;
+    }
+  }
   if (mode === 'solo') {
     if (useAbility(solo, 0, kind)) sfx.pop();
   } else {
