@@ -464,6 +464,47 @@ input.code {
   pointer-events: auto;
 }
 
+.top-tools {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  z-index: 36;
+  display: flex;
+  gap: 7px;
+}
+
+.tool-btn {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 9px;
+  border-radius: 12px;
+  border: 1px solid rgba(150, 195, 255, 0.16);
+  background: rgba(7, 12, 25, 0.72);
+  color: #cfe0fa;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background 0.15s, transform 0.12s;
+}
+
+.tool-btn.lang {
+  font-family: "Unbounded", system-ui, sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.tool-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.tool-btn:active {
+  transform: scale(0.94);
+}
+
 .ibtn {
   width: 40px;
   height: 40px;
@@ -735,6 +776,7 @@ input.code {
   bottom: calc(72px + env(safe-area-inset-bottom));
   transform: translate(-50%, 12px);
   z-index: 60;
+  width: max-content;
   max-width: calc(100vw - 32px);
   padding: 10px 16px;
   border-radius: 12px;
@@ -841,6 +883,11 @@ input.code {
 }
 
 @media (orientation: portrait) and (max-width: 520px) {
+  body.playing .toast {
+    top: calc(66px + env(safe-area-inset-top));
+    bottom: auto;
+  }
+
   .hud-actions {
     bottom: calc(62px + env(safe-area-inset-bottom));
   }

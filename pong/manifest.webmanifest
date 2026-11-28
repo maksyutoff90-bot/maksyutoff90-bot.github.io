@@ -1,14 +1,14 @@
 {
-  "name": "PING PONG — дуэль на двоих",
+  "name": "PING PONG — two-player duel",
   "short_name": "PING PONG",
-  "description": "Неоновый пинг-понг для двоих по ссылке. Играйте с телефона или компьютера.",
+  "description": "Neon ping pong for two players over the internet. Create a room, share the link, and play from your phone or computer.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#060a16",
   "theme_color": "#060a16",
-  "lang": "ru",
+  "lang": "en",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

@@ -3,6 +3,7 @@
 // table is vertical and your own paddle is always at the bottom.
 
 import { W, H, PADDLE } from './sim.js';
+import { t } from './i18n.js';
 
 export const CYAN = '#22d3ee';
 export const PINK = '#f472b6';
@@ -447,7 +448,7 @@ export function createRenderer(canvas) {
       ctx.shadowBlur = 0;
       ctx.font = `700 ${Math.max(11, size * 0.15)}px Manrope, system-ui, sans-serif`;
       ctx.fillStyle = 'rgba(160,205,255,0.7)';
-      ctx.fillText('ПОДАЧА', 0, size * 0.66);
+      ctx.fillText(t('serve'), 0, size * 0.66);
       ctx.restore();
     }
 

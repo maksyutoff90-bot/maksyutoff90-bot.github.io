@@ -5,6 +5,7 @@ import {
 import { createRenderer, CYAN, PINK } from './render.js';
 import { sound } from './audio.js';
 import { P2P, randomCode } from './p2p.js';
+import { t, initLang, setLang, getLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('cv');
@@ -24,9 +25,9 @@ const log = (...args) => {
 
 let mode = 'menu'; // menu | bot | host | guest | dead
 let mySide = 0;
-let names = ['Игрок', 'Соперник'];
-let hostName = 'Игрок';
-let guestName = 'Соперник';
+let names = ['Player', 'Opponent'];
+let hostName = 'Player';
+let guestName = 'Opponent';
 let hostCode = '';
 
 let st = null;
@@ -66,7 +67,7 @@ function cleanName(value) {
     .replace(/[<>\n\r\t]/g, '')
     .trim()
     .slice(0, 14);
-  return s || 'Игрок';
+  return s || t('defaultName');
 }
 
 function savedName() {
@@ -103,6 +104,8 @@ function toast(text, ms = 2600) {
 
 function showScreen(id) {
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
+  const tools = id === 'menu' || id === 'wait' || id === 'invite';
+  $('topTools').classList.toggle('hidden', !tools);
 }
 
 function hideResult() {
@@ -111,11 +114,128 @@ function hideResult() {
 
 function hideScreens() {
   for (const s of SCREENS) $(s).classList.add('hidden');
+  $('topTools').classList.add('hidden');
 }
 
 function refreshSoundBtn() {
   $('btnSound').textContent = sound.enabled ? '🔊' : '🔇';
 }
+
+let waitState = 'waiting';
+
+function refreshWaitText() {
+  $('waitText').textContent = t(waitState === 'connecting' ? 'opponentConnecting' : 'waiting');
+}
+
+function updateLangButton() {
+  const btn = $('btnLang');
+  btn.textContent = getLang() === 'en' ? 'RU' : 'EN';
+  btn.title = t('language');
+  btn.setAttribute('aria-label', t('language'));
+}
+
+function fsElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function isStandalone() {
+  return (
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    window.navigator.standalone === true
+  );
+}
+
+function isIOS() {
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+function updateFsButtons() {
+  const active = !!fsElement();
+  const icon = active ? '⤡' : '⤢';
+  const label = t(active ? 'exitFullscreen' : 'fullscreen');
+  for (const id of ['btnFull', 'btnFullGame']) {
+    const btn = $(id);
+    if (!btn) continue;
+    btn.textContent = icon;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  }
+}
+
+function requestFullscreen(silent = false) {
+  log('request fullscreen', { silent, standalone: isStandalone(), hasApi: !!document.documentElement.requestFullscreen });
+  if (isStandalone()) {
+    if (!silent) toast(t('alreadyFullscreen'), 3000);
+    return;
+  }
+  if (isIOS()) {
+    if (!silent) toast(t('fsIos'), 5200);
+    return;
+  }
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) {
+    if (!silent) toast(t('fsIos'), 5200);
+    return;
+  }
+  try {
+    let settled = false;
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      if (!silent) toast(t('fsFailed'), 3000);
+    };
+    const timer = setTimeout(() => {
+      if (!fsElement()) fail();
+    }, 1800);
+    const p = req.call(el);
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        settled = true;
+        clearTimeout(timer);
+      }).catch((err) => {
+        clearTimeout(timer);
+        log('fullscreen rejected', err && err.message);
+        fail();
+      });
+    }
+  } catch {
+    if (!silent) toast(t('fsFailed'), 3000);
+  }
+}
+
+function toggleFullscreen() {
+  log('toggle fullscreen', !!fsElement());
+  if (fsElement()) {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    try {
+      const p = exit.call(document);
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {
+      /* ignore */
+    }
+    return;
+  }
+  requestFullscreen(false);
+}
+
+function maybeAutoFullscreen() {
+  if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
+  if (isStandalone() || fsElement()) return;
+  requestFullscreen(true);
+}
+
+function refreshLangUI() {
+  updateLangButton();
+  refreshWaitText();
+  updateFsButtons();
+}
+
+document.addEventListener('fullscreenchange', updateFsButtons);
+document.addEventListener('webkitfullscreenchange', updateFsButtons);
 
 function syncScores(sc) {
   if (!sc) return;
@@ -135,11 +255,13 @@ function setHud() {
 }
 
 function showGameChrome(withEmoji) {
+  document.body.classList.add('playing');
   $('hud').classList.remove('hidden');
   $('emojiBar').classList.toggle('hidden', !withEmoji);
 }
 
 function hideGameChrome() {
+  document.body.classList.remove('playing');
   $('hud').classList.add('hidden');
   $('emojiBar').classList.add('hidden');
 }
@@ -282,17 +404,16 @@ function resetMatchVars() {
 }
 
 function controlHint() {
-  return renderer.view.orient === 'h'
-    ? 'Веди мышью или пальцем вверх-вниз.'
-    : 'Веди пальцем влево-вправо.';
+  return renderer.view.orient === 'h' ? t('hintH') : t('hintV');
 }
 
 function startBot(name) {
   cleanupNet();
   log('start bot');
+  maybeAutoFullscreen();
   mode = 'bot';
   mySide = 0;
-  names = [cleanName(name), 'Бот'];
+  names = [cleanName(name), t('botName')];
   st = createState(Math.random() < 0.5 ? 0 : 1);
   st.timer = 2.0;
   controlY = H / 2;
@@ -305,7 +426,7 @@ function startBot(name) {
   showGameChrome(false);
   rememberName(names[0]);
   sound.play('start');
-  toast(`Твоя ракетка — голубая. ${controlHint()}`, 3800);
+  toast(`🏓 ${controlHint()}`, 3800);
 }
 
 function startHostMatch() {
@@ -313,7 +434,7 @@ function startHostMatch() {
   log('host match', hostName, guestName);
   lastGuestMsgAt = performance.now();
   mySide = 0;
-  names = [hostName, guestName || 'Соперник'];
+  names = [hostName, guestName || t('opponent')];
   st = createState(Math.random() < 0.5 ? 0 : 1);
   st.timer = 1.9;
   guestInputY = 0.5;
@@ -327,7 +448,7 @@ function startHostMatch() {
   showGameChrome(true);
   p2p.send({ t: 'welcome', names, side: 1, best: WIN_SCORE });
   sound.play('start');
-  toast(`Твоя ракетка — голубая. ${controlHint()}`, 3800);
+  toast(`🏓 ${controlHint()}`, 3800);
 }
 
 function startGuestMatch(welcome) {
@@ -338,7 +459,7 @@ function startGuestMatch(welcome) {
   if (welcome && Array.isArray(welcome.names) && welcome.names.length === 2) {
     names = [cleanName(welcome.names[0]), cleanName(welcome.names[1])];
   } else {
-    names = ['Соперник', 'Ты'];
+    names = [t('opponent'), t('defaultName')];
   }
   guestLatest = null;
   guestSnaps = [];
@@ -354,7 +475,7 @@ function startGuestMatch(welcome) {
   hideResult();
   showGameChrome(true);
   sound.play('start');
-  toast(`Твоя ракетка — розовая. ${controlHint()}`, 3800);
+  toast(`🏓 ${controlHint()}`, 3800);
 }
 
 function scheduleResult(winner, scores) {
@@ -372,19 +493,19 @@ function scheduleResult(winner, scores) {
 function showResult(winner, sc) {
   const won = winner === mySide;
   $('resIcon').textContent = won ? '🏆' : '💔';
-  $('resTitle').textContent = won ? 'Победа!' : 'Поражение';
+  $('resTitle').textContent = won ? t('wonTitle') : t('lostTitle');
   $('resTitle').classList.toggle('lose', !won);
   $('resScore').textContent = `${sc ? sc[0] : 0} : ${sc ? sc[1] : 0}`;
   $('btnRematch').classList.remove('hidden');
   $('btnRematch').disabled = false;
-  $('btnRematch').textContent = mode === 'bot' ? 'Ещё раз' : 'Реванш';
+  $('btnRematch').textContent = mode === 'bot' ? t('oneMore') : t('rematch');
   $('resNote').textContent = '';
 
   if (mode === 'bot') {
-    $('resSub').textContent = won ? 'Бот повержен. Красиво!' : 'Бот оказался хитрее. Ещё разок?';
+    $('resSub').textContent = won ? t('botWonSub') : t('botLostSub');
   } else {
-    $('resSub').textContent = won ? 'Ты был быстрее. Отличная игра!' : 'В следующий раз повезёт!';
-    if (remoteReady && !localReady) $('resNote').textContent = 'Соперник готов к реваншу';
+    $('resSub').textContent = won ? t('wonSub') : t('lostSub');
+    if (remoteReady && !localReady) $('resNote').textContent = t('oppReadyNote');
   }
   showScreen('result');
 }
@@ -601,10 +722,7 @@ function onPeerLost(kind) {
   if (mode !== 'host' && mode !== 'guest') return;
   log('peer lost', kind, mode);
   mode = 'dead';
-  $('discText').textContent =
-    kind === 'left'
-      ? 'Другой игрок вышел из матча. Можно создать новую комнату.'
-      : 'Связь оборвалась. Проверь интернет и создай новую комнату.';
+  $('discText').textContent = kind === 'left' ? t('discLeft') : t('discLost');
   $('emojiBar').classList.add('hidden');
   showScreen('disc');
   cleanupNet();
@@ -717,7 +835,7 @@ function restartHost() {
   syncScores(st.scores);
   p2p.send({ t: 'restart' });
   renderer.resetTrail();
-  toast('Реванш!', 1800);
+  toast(t('rematchToast'), 1800);
   sound.play('start');
 }
 
@@ -735,7 +853,7 @@ function restartGuest() {
   hideResult();
   syncScores([0, 0]);
   renderer.resetTrail();
-  toast('Реванш!', 1800);
+  toast(t('rematchToast'), 1800);
   sound.play('start');
 }
 
@@ -743,15 +861,15 @@ function refreshRematch() {
   const btn = $('btnRematch');
   if (localReady) {
     btn.disabled = true;
-    btn.textContent = 'Ждём соперника…';
-    $('resNote').textContent = 'Соперник ещё не нажал реванш';
+    btn.textContent = t('waitingOpponent');
+    $('resNote').textContent = t('oppNotPressed');
   } else if (remoteReady) {
     btn.disabled = false;
-    btn.textContent = 'Начать реванш';
-    $('resNote').textContent = 'Соперник готов!';
+    btn.textContent = t('startRematch');
+    $('resNote').textContent = t('oppReady');
   } else {
     btn.disabled = false;
-    btn.textContent = 'Реванш';
+    btn.textContent = mode === 'bot' ? t('oneMore') : t('rematch');
     $('resNote').textContent = '';
   }
 }
@@ -783,6 +901,7 @@ function pressRematch() {
 /* ------------------------------------------------------------------ rooms */
 
 async function createRoom() {
+  maybeAutoFullscreen();
   const name = cleanName($('inName').value);
   hostName = name;
   rememberName(name);
@@ -790,7 +909,7 @@ async function createRoom() {
   sound.play('ui');
 
   if (!window.Peer) {
-    toast('Сетевой модуль не загрузился. Обнови страницу.', 4000);
+    toast(t('netModuleFailed'), 4000);
     return;
   }
 
@@ -807,7 +926,8 @@ async function createRoom() {
   p2p.onOpen = () => {
     log('host conn open');
     if (mode === 'menu' && !$('wait').classList.contains('hidden')) {
-      $('waitText').textContent = 'Соперник подключается…';
+      waitState = 'connecting';
+      refreshWaitText();
     }
   };
 
@@ -827,14 +947,15 @@ async function createRoom() {
     if (!code) throw new Error('no-code');
     hostCode = code;
     log('room created', code);
+    waitState = 'waiting';
     showScreen('wait');
     $('codeView').textContent = code;
     $('linkView').value = roomLink(code);
-    $('waitText').textContent = 'Ждём второго игрока…';
+    refreshWaitText();
   } catch (e) {
     console.warn(e);
     cleanupNet();
-    toast('Не удалось создать комнату. Проверь интернет и попробуй ещё раз.', 4200);
+    toast(t('createFailed'), 4200);
   } finally {
     btn.disabled = false;
   }
@@ -846,17 +967,18 @@ async function joinRoom(code, name) {
     .replace(/[^A-Z0-9]/g, '')
     .slice(0, 6);
   if (clean.length < 4) {
-    toast('Введи код комнаты — 5 символов.', 3000);
+    toast(t('enterCode'), 3000);
     return;
   }
 
+  maybeAutoFullscreen();
   const player = cleanName(name);
   rememberName(player);
   sound.init();
   sound.play('ui');
 
   if (!window.Peer) {
-    toast('Сетевой модуль не загрузился. Обнови страницу.', 4000);
+    toast(t('netModuleFailed'), 4000);
     return;
   }
 
@@ -864,7 +986,7 @@ async function joinRoom(code, name) {
   const btnJoin = $('btnJoin');
   btnAccept.disabled = true;
   btnJoin.disabled = true;
-  toast('Подключаемся к комнате…', 5000);
+  toast(t('connecting'), 5000);
 
   p2p.onMsg = onGuestMsg;
   p2p.onError = (e) => console.warn('p2p', e && e.type);
@@ -873,13 +995,13 @@ async function joinRoom(code, name) {
     if (mode === 'host' || mode === 'guest') onPeerLost('lost');
     else if (p2p.role === 'guest') {
       cleanupNet();
-      toast('Соединение закрылось. Попробуй подключиться ещё раз.', 3500);
+      toast(t('connectionClosed'), 3500);
     }
   };
   p2p.onOpen = () => {
     log('guest conn open');
     p2p.send({ t: 'hello', name: player });
-    toast('Соединение установлено!', 1800);
+    toast(t('connected'), 1800);
   };
 
   try {
@@ -889,9 +1011,7 @@ async function joinRoom(code, name) {
     console.warn(e);
     cleanupNet();
     toast(
-      e && e.message === 'timeout'
-        ? 'Комната не отвечает. Проверь код и что создатель не закрыл вкладку.'
-        : 'Не удалось подключиться. Попробуй ещё раз.',
+      e && e.message === 'timeout' ? t('roomNoAnswer') : t('joinFailed'),
       4600,
     );
   } finally {
@@ -904,7 +1024,7 @@ async function joinRoom(code, name) {
 
 function exitMatch() {
   if (mode === 'host' || mode === 'guest') {
-    if (!window.confirm('Выйти из матча?')) return;
+    if (!window.confirm(t('confirmExit'))) return;
   }
   goMenu();
 }
@@ -913,14 +1033,14 @@ async function copyLink() {
   const link = $('linkView').value;
   try {
     await navigator.clipboard.writeText(link);
-    toast('Ссылка скопирована');
+    toast(t('linkCopied'));
   } catch {
     try {
       $('linkView').select();
       document.execCommand('copy');
-      toast('Ссылка скопирована');
+      toast(t('linkCopied'));
     } catch {
-      toast('Скопируй ссылку вручную');
+      toast(t('copyManual'));
     }
   }
 }
@@ -930,8 +1050,8 @@ async function shareLink() {
   if (navigator.share) {
     try {
       await navigator.share({
-        title: 'PING PONG — дуэль на двоих',
-        text: 'Сыграем в пинг-понг? Открой ссылку:',
+        title: t('pageTitle'),
+        text: t('shareText'),
         url: link,
       });
       return;
@@ -968,6 +1088,15 @@ $('btnSound').addEventListener('click', () => {
   refreshSoundBtn();
   if (on) sound.play('ui');
 });
+
+$('btnLang').addEventListener('click', () => {
+  setLang(getLang() === 'en' ? 'ru' : 'en');
+  refreshLangUI();
+  sound.play('ui');
+});
+
+$('btnFull').addEventListener('click', toggleFullscreen);
+$('btnFullGame').addEventListener('click', toggleFullscreen);
 
 for (const btn of document.querySelectorAll('#emojiBar button')) {
   btn.addEventListener('click', () => sendEmoji(btn.dataset.e));
@@ -1018,6 +1147,10 @@ window.__pongDebug = () => ({
 });
 
 function boot() {
+  initLang();
+  updateLangButton();
+  updateFsButtons();
+
   const params = new URLSearchParams(location.search);
   inviteCode = (params.get('room') || '')
     .toUpperCase()
@@ -1027,8 +1160,12 @@ function boot() {
   const name = savedName();
   $('inName').value = name;
   $('inName2').value = name;
+  names = [t('defaultName'), t('opponent')];
+  hostName = t('defaultName');
+  guestName = t('opponent');
 
   refreshSoundBtn();
+  refreshWaitText();
   renderer.setSide(0);
   renderer.resize();
 
@@ -1044,3 +1181,4 @@ function boot() {
 }
 
 boot();
+
