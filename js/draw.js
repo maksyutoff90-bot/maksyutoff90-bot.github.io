@@ -1081,23 +1081,9 @@ export function render(ctx, view, bg, world, fx, ui, now, shake) {
 
   drawBall(ctx, view, world.ball, world.trail);
 
-  for (const d of world.decoys || []) {
-    if (!d || d.life <= 0) continue;
-    const gx = view.ox + d.x * view.scale;
-    const gy = view.groundY - d.y * view.scale;
-    const gr = BALL_R * view.scale * 2.7;
-    const gl = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
-    gl.addColorStop(0, 'rgba(140,225,255,0.25)');
-    gl.addColorStop(1, 'rgba(140,225,255,0)');
-    ctx.fillStyle = gl;
-    ctx.beginPath();
-    ctx.arc(gx, gy, gr, 0, 7);
-    ctx.fill();
-    const a = Math.min(1, d.life * 1.35) * 0.62;
-    drawBall(ctx, view, { x: d.x, y: d.y, spin: d.spin || 0, fire: 0 }, [], {
-      ghost: true,
-      alpha: a,
-    });
+  for (const b of world.extra || []) {
+    if (!b) continue;
+    drawBall(ctx, view, b, [], {});
   }
 
   if (world.phase === 'serve') drawServeCue(ctx, view, world.ball, world.phaseT, now);

@@ -44,7 +44,7 @@ export function createState(server = 0) {
   const st = {
     ball: { x: 0, y: 300, vx: 0, vy: 0, spin: 0, fire: 0 },
     players: [createPlayer(0), createPlayer(1)],
-    decoys: [],
+    extra: [],
     score: [0, 0],
     phase: 'play',
     phaseT: 0,
@@ -72,7 +72,7 @@ export function resetRally(st, server) {
     p.hitAnim = 0;
     p.invisT = 0;
   }
-  st.decoys = [];
+  st.extra = [];
   const dir = server === 0 ? 1 : -1;
   st.ball.x = SPAWN[server] + dir * 34;
   st.ball.y = 320;
@@ -131,24 +131,32 @@ export function updatePlayer(p, inp, dt, events) {
 
 function tryHit(st, p) {
   if (p.cd > 0) return;
-  const b = st.ball;
-  const ballSide = b.x < NET_X ? 0 : 1;
-  if (ballSide !== p.side) return;
-
   const hx = p.x + p.face * 4;
   const hy = p.y + (p.onGround ? 76 : 90);
-  const dx = b.x - hx;
-  const dy = b.y - hy;
   const rr = BALL_R + HIT_R;
-  if (dx * dx + dy * dy > rr * rr) return;
+  let best = null;
+  let bestD = rr * rr;
+
+  for (const b of [st.ball, ...st.extra]) {
+    const ballSide = b.x < NET_X ? 0 : 1;
+    if (ballSide !== p.side) continue;
+    const dx = b.x - hx;
+    const dy = b.y - hy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 <= bestD) {
+      best = b;
+      bestD = d2;
+    }
+  }
+  if (!best) return;
 
   const spike =
     !p.onGround && hy > NET_TOP + 4 && Math.abs(p.x - NET_X) < 330;
-  shoot(st, p, spike);
+  shoot(st, p, spike, best);
 }
 
-function shoot(st, p, spike) {
-  const b = st.ball;
+function shoot(st, p, spike, ball = st.ball) {
+  const b = ball;
   const dir = p.side === 0 ? 1 : -1;
   const opp = st.players[1 - p.side];
   const fiery = !!p.fire;
@@ -218,52 +226,28 @@ function shoot(st, p, spike) {
   });
 }
 
-function updateDecoys(st, dt) {
-  if (!st.decoys || !st.decoys.length) return;
-  for (const d of st.decoys) {
-    d.life -= dt;
-    d.vy -= GRAV * dt;
-    d.x += d.vx * dt;
-    d.y += d.vy * dt;
-    d.spin += (d.vx * 0.0016 + Math.abs(d.vy) * 0.0006) * dt * 60;
-    if (d.y < BALL_R) {
-      d.y = BALL_R;
-      d.vy = Math.abs(d.vy) * 0.45;
-      d.vx *= 0.82;
-    }
-    if (d.x < BALL_R) {
-      d.x = BALL_R;
-      d.vx = Math.abs(d.vx) * 0.6;
-    } else if (d.x > W - BALL_R) {
-      d.x = W - BALL_R;
-      d.vx = -Math.abs(d.vx) * 0.6;
-    }
-  }
-  st.decoys = st.decoys.filter((d) => d.life > 0);
-}
-
-function spawnBallClone(st) {
+function splitBall(st) {
+  if (st.extra.length >= 2) return;
   const b = st.ball;
   const sign = Math.random() < 0.5 ? 1 : -1;
-  const ang = sign * (0.16 + Math.random() * 0.09);
+  const ang = sign * (0.18 + Math.random() * 0.1);
   const cos = Math.cos(ang);
   const sin = Math.sin(ang);
   let vx = b.vx * cos - b.vy * sin;
   let vy = b.vx * sin + b.vy * cos;
-  if (Math.hypot(vx, vy) < 160) {
-    vx = sign * 300;
-    vy = 340;
+  if (Math.hypot(vx, vy) < 180) {
+    vx = sign * 330;
+    vy = 360;
   }
-  st.decoys.push({
+  st.extra.push({
     x: b.x,
     y: b.y,
     vx,
     vy,
     spin: b.spin || 0,
     fire: b.fire || 0,
-    life: 2,
   });
-  st.events.push({ k: 'split', s: st.lastHit, x: b.x, y: b.y });
+  st.events.push({ k: 'split', x: b.x, y: b.y });
 }
 
 export function useAbility(st, side, kind) {
@@ -275,7 +259,8 @@ export function useAbility(st, side, kind) {
   } else if (kind === 'invis') {
     p.invisT = 3.8;
   } else if (kind === 'clone') {
-    spawnBallClone(st);
+    if (st.phase !== 'play') return false;
+    splitBall(st);
   } else {
     return false;
   }
@@ -284,8 +269,7 @@ export function useAbility(st, side, kind) {
   return true;
 }
 
-function updateBall(st, dt) {
-  const b = st.ball;
+function moveBall(st, b, dt) {
   if (b.fire > 0) b.fire -= dt;
   b.vy -= GRAV * dt;
   b.x += b.vx * dt;
@@ -317,22 +301,38 @@ function updateBall(st, dt) {
     if (b.vy > 0) b.vy *= 0.55;
     st.events.push({ k: 'net', x: b.x, y: b.y });
   }
+}
 
-  if (b.y - BALL_R <= 0) {
-    b.y = BALL_R;
-    const landSide = b.x < NET_X ? 0 : 1;
-    const scorer = 1 - landSide;
-    st.score[scorer]++;
-    st.phase = 'point';
-    st.phaseT = 1.6;
-    b.vx = 0;
-    b.vy = 0;
-    st.events.push({ k: 'land', x: b.x, s: landSide });
-    st.events.push({ k: 'point', s: scorer, sc: [st.score[0], st.score[1]] });
-    if (st.score[scorer] >= MAX_SCORE) {
-      st.phase = 'over';
-      st.winner = scorer;
-      st.events.push({ k: 'over', s: scorer, sc: [st.score[0], st.score[1]] });
+function landBall(st, b) {
+  b.y = BALL_R;
+  const landSide = b.x < NET_X ? 0 : 1;
+  const scorer = 1 - landSide;
+  st.score[scorer]++;
+  st.phase = 'point';
+  st.phaseT = 1.6;
+  st.ball.vx = 0;
+  st.ball.vy = 0;
+  st.extra = [];
+  st.events.push({ k: 'land', x: b.x, s: landSide });
+  st.events.push({ k: 'point', s: scorer, sc: [st.score[0], st.score[1]] });
+  if (st.score[scorer] >= MAX_SCORE) {
+    st.phase = 'over';
+    st.winner = scorer;
+    st.events.push({ k: 'over', s: scorer, sc: [st.score[0], st.score[1]] });
+  }
+}
+
+function updateBall(st, dt) {
+  moveBall(st, st.ball, dt);
+  if (st.ball.y - BALL_R <= 0) {
+    landBall(st, st.ball);
+    return;
+  }
+  for (const b of st.extra) {
+    moveBall(st, b, dt);
+    if (b.y - BALL_R <= 0) {
+      landBall(st, b);
+      return;
     }
   }
 }
@@ -346,8 +346,6 @@ export function step(st, inputs, dt) {
     const inp = live ? inputs[i] || { mx: 0, jump: false } : { mx: 0, jump: false };
     updatePlayer(st.players[i], inp, dt, st.events);
   }
-
-  updateDecoys(st, dt);
 
   if (st.phase === 'serve') {
     st.phaseT -= dt;

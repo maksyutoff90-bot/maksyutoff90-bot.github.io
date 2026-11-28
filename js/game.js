@@ -131,7 +131,7 @@ function emptyWorld() {
         energy: 0,
       },
     ],
-    decoys: [],
+    extra: [],
     ball: { x: NET_X, y: 300, spin: 0, fire: 0 },
     trail: [],
     score: [0, 0],
@@ -161,7 +161,7 @@ function syncFromSolo() {
   world.ball.y = solo.ball.y;
   world.ball.spin = solo.ball.spin;
   world.ball.fire = solo.ball.fire || 0;
-  world.decoys = solo.decoys || [];
+  world.extra = solo.extra || [];
   world.score = solo.score;
   world.phase = solo.phase;
   world.phaseT = solo.phaseT;
@@ -197,7 +197,8 @@ const net = {
   intentional: false,
   mine: { energy: 0, invis: 0 },
   oppInfo: { energy: 0, invis: 0 },
-  decoys: [],
+  extra: [],
+  extraT: [],
   ballFire: 0,
 };
 
@@ -384,7 +385,8 @@ function startOnline(m) {
   net.lastSnap = 0;
   net.mine = { energy: 0, invis: 0 };
   net.oppInfo = { energy: 0, invis: 0 };
-  net.decoys = [];
+  net.extra = [];
+  net.extraT = [];
   net.ballFire = 0;
   net.connected = true;
   S.input.mx = 0;
@@ -614,7 +616,10 @@ function onSnapshot(m) {
   net.mine.invis = ap[6] || 0;
   net.oppInfo.energy = op[5] || 0;
   net.oppInfo.invis = op[6] || 0;
-  net.decoys = (m.dc || []).map((d) => ({ x: d[0], y: d[1], life: d[2], spin: d[3], fire: d[4] }));
+  net.extraT = (m.xb || []).map((b) => ({ x: b[0], y: b[1], vx: b[2], vy: b[3], spin: b[4] }));
+  if (net.extra.length !== net.extraT.length) {
+    net.extra = net.extraT.map((b) => ({ ...b }));
+  }
   net.ballFire = m.b[4] || 0;
   world.server = m.srv;
   world.phaseT = m.pt;
@@ -872,7 +877,21 @@ function updateVisual(dt, now) {
     world.ball.x = net.ball.x;
     world.ball.y = net.ball.y;
     world.ball.fire = net.ballFire;
-    world.decoys = net.decoys;
+    if (net.extra.length !== net.extraT.length) {
+      net.extra = net.extraT.map((b) => ({ ...b }));
+    }
+    const exK = 1 - Math.exp(-dt * 34);
+    for (let i = 0; i < net.extra.length; i++) {
+      const r = net.extra[i];
+      const tg = net.extraT[i];
+      if (!tg) continue;
+      r.x += (tg.x - r.x) * exK;
+      r.y += (tg.y - r.y) * exK;
+      r.vx = tg.vx;
+      r.vy = tg.vy;
+      r.spin = tg.spin;
+    }
+    world.extra = net.extra;
     world.ball.spin += (net.ballV.x * 0.0016 + Math.abs(net.ballV.y) * 0.0006) * dt * 60;
   }
 

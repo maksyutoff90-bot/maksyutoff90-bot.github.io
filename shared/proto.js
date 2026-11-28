@@ -22,7 +22,7 @@ export function makeSnapshot(st, ack) {
       q(pl.invisT || 0),
       pl.fire ? 1 : 0,
     ]),
-    dc: (st.decoys || []).map((d) => [q(d.x), q(d.y), q(d.life), q(d.spin), d.fire ? 1 : 0]),
+    xb: (st.extra || []).map((b) => [q(b.x), q(b.y), q(b.vx), q(b.vy), q(b.spin || 0)]),
     sc: st.score,
     ph: st.phase,
     pt: q(st.phaseT),
