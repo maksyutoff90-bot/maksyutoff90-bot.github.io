@@ -131,7 +131,7 @@ function emptyWorld() {
         energy: 0,
       },
     ],
-    clones: [],
+    decoys: [],
     ball: { x: NET_X, y: 300, spin: 0, fire: 0 },
     trail: [],
     score: [0, 0],
@@ -161,7 +161,7 @@ function syncFromSolo() {
   world.ball.y = solo.ball.y;
   world.ball.spin = solo.ball.spin;
   world.ball.fire = solo.ball.fire || 0;
-  world.clones = solo.clones || [];
+  world.decoys = solo.decoys || [];
   world.score = solo.score;
   world.phase = solo.phase;
   world.phaseT = solo.phaseT;
@@ -197,7 +197,7 @@ const net = {
   intentional: false,
   mine: { energy: 0, invis: 0 },
   oppInfo: { energy: 0, invis: 0 },
-  clones: [],
+  decoys: [],
   ballFire: 0,
 };
 
@@ -384,7 +384,7 @@ function startOnline(m) {
   net.lastSnap = 0;
   net.mine = { energy: 0, invis: 0 };
   net.oppInfo = { energy: 0, invis: 0 };
-  net.clones = [];
+  net.decoys = [];
   net.ballFire = 0;
   net.connected = true;
   S.input.mx = 0;
@@ -614,7 +614,7 @@ function onSnapshot(m) {
   net.mine.invis = ap[6] || 0;
   net.oppInfo.energy = op[5] || 0;
   net.oppInfo.invis = op[6] || 0;
-  net.clones = (m.cl || []).map((c) => ({ x: c[0], side: c[1], life: c[2] }));
+  net.decoys = (m.dc || []).map((d) => ({ x: d[0], y: d[1], life: d[2], spin: d[3], fire: d[4] }));
   net.ballFire = m.b[4] || 0;
   world.server = m.srv;
   world.phaseT = m.pt;
@@ -872,7 +872,7 @@ function updateVisual(dt, now) {
     world.ball.x = net.ball.x;
     world.ball.y = net.ball.y;
     world.ball.fire = net.ballFire;
-    world.clones = net.clones;
+    world.decoys = net.decoys;
     world.ball.spin += (net.ballV.x * 0.0016 + Math.abs(net.ballV.y) * 0.0006) * dt * 60;
   }
 

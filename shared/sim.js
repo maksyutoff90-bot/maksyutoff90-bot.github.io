@@ -44,7 +44,7 @@ export function createState(server = 0) {
   const st = {
     ball: { x: 0, y: 300, vx: 0, vy: 0, spin: 0, fire: 0 },
     players: [createPlayer(0), createPlayer(1)],
-    clones: [],
+    decoys: [],
     score: [0, 0],
     phase: 'play',
     phaseT: 0,
@@ -72,7 +72,7 @@ export function resetRally(st, server) {
     p.hitAnim = 0;
     p.invisT = 0;
   }
-  st.clones = [];
+  st.decoys = [];
   const dir = server === 0 ? 1 : -1;
   st.ball.x = SPAWN[server] + dir * 34;
   st.ball.y = 320;
@@ -147,11 +147,11 @@ function tryHit(st, p) {
   shoot(st, p, spike);
 }
 
-function shoot(st, p, spike, cloneShot = false) {
+function shoot(st, p, spike) {
   const b = st.ball;
   const dir = p.side === 0 ? 1 : -1;
   const opp = st.players[1 - p.side];
-  const fiery = !!p.fire && !cloneShot;
+  const fiery = !!p.fire;
   if (fiery) p.fire = false;
   const block = !p.onGround && b.y > NET_TOP + 6;
 
@@ -201,15 +201,12 @@ function shoot(st, p, spike, cloneShot = false) {
   b.vy = vy;
   b.spin *= 0.2;
   if (fiery) b.fire = 1.3;
-  st.justHit = true;
   p.cd = 0.34;
   p.hitAnim = 0.3;
   st.lastHit = p.side;
 
-  if (!cloneShot) {
-    p.energy = Math.min(100, (p.energy || 0) + (block ? 26 : 16));
-    if (block) st.events.push({ k: 'block', s: p.side, x: sx, y: sy });
-  }
+  p.energy = Math.min(100, (p.energy || 0) + (block ? 26 : 16));
+  if (block) st.events.push({ k: 'block', s: p.side, x: sx, y: sy });
 
   st.events.push({
     k: 'hit',
@@ -218,57 +215,67 @@ function shoot(st, p, spike, cloneShot = false) {
     y: sy,
     sp: spike ? 1 : 0,
     f: fiery ? 1 : 0,
-    g: cloneShot ? 1 : 0,
   });
 }
 
-function updateCloneHits(st) {
-  if (st.justHit) return;
-  if (!st.clones || !st.clones.length) return;
-  const b = st.ball;
-  const ballSide = b.x < NET_X ? 0 : 1;
-  for (const c of st.clones) {
-    if (c.cd > 0 || c.life <= 0) continue;
-    if (c.side !== ballSide) continue;
-    const hy = c.y + 74;
-    const dx = b.x - c.x;
-    const dy = b.y - hy;
-    const rr = BALL_R + 52;
-    if (dx * dx + dy * dy > rr * rr) continue;
-    const ghost = {
-      side: c.side,
-      x: c.x,
-      y: c.y,
-      onGround: true,
-      face: c.side === 0 ? 1 : -1,
-      cd: 0,
-      hitAnim: 0,
-      energy: 0,
-      fire: false,
-    };
-    shoot(st, ghost, false, true);
-    c.cd = 0.5;
-    c.hitAnim = 0.3;
+function updateDecoys(st, dt) {
+  if (!st.decoys || !st.decoys.length) return;
+  for (const d of st.decoys) {
+    d.life -= dt;
+    d.vy -= GRAV * dt;
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    d.spin += (d.vx * 0.0016 + Math.abs(d.vy) * 0.0006) * dt * 60;
+    if (d.y < BALL_R) {
+      d.y = BALL_R;
+      d.vy = Math.abs(d.vy) * 0.45;
+      d.vx *= 0.82;
+    }
+    if (d.x < BALL_R) {
+      d.x = BALL_R;
+      d.vx = Math.abs(d.vx) * 0.6;
+    } else if (d.x > W - BALL_R) {
+      d.x = W - BALL_R;
+      d.vx = -Math.abs(d.vx) * 0.6;
+    }
   }
+  st.decoys = st.decoys.filter((d) => d.life > 0);
+}
+
+function spawnBallClone(st) {
+  const b = st.ball;
+  const sign = Math.random() < 0.5 ? 1 : -1;
+  const ang = sign * (0.16 + Math.random() * 0.09);
+  const cos = Math.cos(ang);
+  const sin = Math.sin(ang);
+  let vx = b.vx * cos - b.vy * sin;
+  let vy = b.vx * sin + b.vy * cos;
+  if (Math.hypot(vx, vy) < 160) {
+    vx = sign * 300;
+    vy = 340;
+  }
+  st.decoys.push({
+    x: b.x,
+    y: b.y,
+    vx,
+    vy,
+    spin: b.spin || 0,
+    fire: b.fire || 0,
+    life: 2,
+  });
+  st.events.push({ k: 'split', s: st.lastHit, x: b.x, y: b.y });
 }
 
 export function useAbility(st, side, kind) {
   const p = st.players[side];
   if (!p || st.phase === 'over') return false;
   if (p.energy < 100) return false;
-  const dir = side === 0 ? 1 : -1;
   if (kind === 'fire') {
     p.fire = true;
   } else if (kind === 'invis') {
     p.invisT = 3.8;
   } else if (kind === 'clone') {
-    st.clones = (st.clones || []).filter((c) => c.side !== side);
-    const cx = clamp(
-      p.x + dir * 135,
-      side === 0 ? 70 : NET_X + 70,
-      side === 0 ? NET_X - 70 : W - 70,
-    );
-    st.clones.push({ side, x: cx, y: 0, life: 7, cd: 0, hitAnim: 0 });
+    spawnBallClone(st);
   } else {
     return false;
   }
@@ -332,7 +339,6 @@ function updateBall(st, dt) {
 
 export function step(st, inputs, dt) {
   st.events.length = 0;
-  st.justHit = false;
   st.t += dt;
   const live = st.phase === 'play' || st.phase === 'serve';
 
@@ -341,14 +347,7 @@ export function step(st, inputs, dt) {
     updatePlayer(st.players[i], inp, dt, st.events);
   }
 
-  if (st.clones && st.clones.length) {
-    for (const c of st.clones) {
-      c.life -= dt;
-      if (c.cd > 0) c.cd -= dt;
-      if (c.hitAnim > 0) c.hitAnim -= dt;
-    }
-    st.clones = st.clones.filter((c) => c.life > 0);
-  }
+  updateDecoys(st, dt);
 
   if (st.phase === 'serve') {
     st.phaseT -= dt;
@@ -358,7 +357,6 @@ export function step(st, inputs, dt) {
 
   if (live) {
     for (const p of st.players) tryHit(st, p);
-    updateCloneHits(st);
     updateBall(st, dt);
   } else if (st.phase === 'point') {
     st.phaseT -= dt;

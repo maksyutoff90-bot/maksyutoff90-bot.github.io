@@ -702,25 +702,29 @@ function drawNet(ctx, view, now, wobble) {
   ctx.restore();
 }
 
-function drawBall(ctx, view, b, trail) {
+function drawBall(ctx, view, b, trail, opts = {}) {
   const S = view.scale;
   const x = view.ox + b.x * S;
   const y = view.groundY - b.y * S;
   const r = BALL_R * S;
   const hot = (b.fire || 0) > 0;
+  const ghost = !!opts.ghost;
+  const alpha = opts.alpha != null ? opts.alpha : 1;
 
   // shadow on sand
-  const k = clamp(1 - b.y / 500, 0.2, 1);
-  ctx.save();
-  ctx.globalAlpha = 0.22 * k;
-  ctx.fillStyle = '#4a1f28';
-  ctx.beginPath();
-  ctx.ellipse(x, view.groundY + 3 * S, r * (1.4 - k * 0.4), r * 0.38, 0, 0, 7);
-  ctx.fill();
-  ctx.restore();
+  if (!ghost) {
+    const k = clamp(1 - b.y / 500, 0.2, 1);
+    ctx.save();
+    ctx.globalAlpha = 0.22 * k;
+    ctx.fillStyle = '#4a1f28';
+    ctx.beginPath();
+    ctx.ellipse(x, view.groundY + 3 * S, r * (1.4 - k * 0.4), r * 0.38, 0, 0, 7);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // fire glow
-  if (hot) {
+  if (hot && !ghost) {
     const gl = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 3.2);
     gl.addColorStop(0, 'rgba(255,190,90,0.5)');
     gl.addColorStop(0.45, 'rgba(255,110,40,0.28)');
@@ -742,18 +746,21 @@ function drawBall(ctx, view, b, trail) {
   }
 
   // trail
-  for (let i = 0; i < trail.length; i++) {
-    const t = trail[i];
-    const a = ((i + 1) / trail.length) * (hot ? 0.26 : 0.16);
-    ctx.fillStyle = hot
-      ? `rgba(255,150,60,${a.toFixed(3)})`
-      : `rgba(255,246,225,${a.toFixed(3)})`;
-    ctx.beginPath();
-    ctx.arc(view.ox + t.x * S, view.groundY - t.y * S, r * (0.35 + 0.5 * ((i + 1) / trail.length)), 0, 7);
-    ctx.fill();
+  if (!ghost) {
+    for (let i = 0; i < trail.length; i++) {
+      const t = trail[i];
+      const a = ((i + 1) / trail.length) * (hot ? 0.26 : 0.16);
+      ctx.fillStyle = hot
+        ? `rgba(255,150,60,${a.toFixed(3)})`
+        : `rgba(255,246,225,${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(view.ox + t.x * S, view.groundY - t.y * S, r * (0.35 + 0.5 * ((i + 1) / trail.length)), 0, 7);
+      ctx.fill();
+    }
   }
 
   ctx.save();
+  if (ghost) ctx.globalAlpha = alpha;
   ctx.translate(x, y);
   ctx.rotate((b.spin || 0) * 0.35);
 
@@ -1072,40 +1079,27 @@ export function render(ctx, view, bg, world, fx, ui, now, shake) {
 
   for (const p of world.players) drawPlayer(ctx, view, p, now, THEMES[p.side]);
 
-  for (const c of world.clones || []) {
-    if (!c || c.life <= 0) continue;
-    const cx = view.ox + c.x * view.scale;
-    ctx.save();
-    ctx.globalAlpha = 0.32 + 0.18 * Math.sin(now * 0.008 + c.side);
-    ctx.strokeStyle = '#7fe4ff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(cx, view.groundY + 2, 30 * view.scale, 9 * view.scale, 0, 0, 7);
-    ctx.stroke();
-    ctx.restore();
+  drawBall(ctx, view, world.ball, world.trail);
 
-    drawPlayer(
-      ctx,
-      view,
-      {
-        side: c.side,
-        x: c.x,
-        y: 0,
-        vx: 0,
-        vy: 0,
-        onGround: true,
-        anim: now * 0.004,
-        hitAnim: c.hitAnim || 0,
-        invis: 0,
-        energy: 0,
-      },
-      now,
-      THEMES[c.side],
-      { alpha: 0.5, ghost: true },
-    );
+  for (const d of world.decoys || []) {
+    if (!d || d.life <= 0) continue;
+    const gx = view.ox + d.x * view.scale;
+    const gy = view.groundY - d.y * view.scale;
+    const gr = BALL_R * view.scale * 2.7;
+    const gl = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+    gl.addColorStop(0, 'rgba(140,225,255,0.25)');
+    gl.addColorStop(1, 'rgba(140,225,255,0)');
+    ctx.fillStyle = gl;
+    ctx.beginPath();
+    ctx.arc(gx, gy, gr, 0, 7);
+    ctx.fill();
+    const a = Math.min(1, d.life * 1.35) * 0.62;
+    drawBall(ctx, view, { x: d.x, y: d.y, spin: d.spin || 0, fire: 0 }, [], {
+      ghost: true,
+      alpha: a,
+    });
   }
 
-  drawBall(ctx, view, world.ball, world.trail);
   if (world.phase === 'serve') drawServeCue(ctx, view, world.ball, world.phaseT, now);
 
   fx.draw(ctx, view);
