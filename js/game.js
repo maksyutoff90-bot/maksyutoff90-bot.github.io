@@ -1142,14 +1142,9 @@ function showFsHint() {
 function autoFullscreen() {
   if (isStandalone()) return;
   if (!window.matchMedia('(pointer: coarse)').matches) return;
-  if (isIOS) {
-    let seen = false;
-    try {
-      seen = localStorage.getItem('vb.fsHint') === '1';
-    } catch {}
-    if (!seen) showFsHint();
-    return;
-  }
+  // iPhone cannot go fullscreen inside a tab; the ⛶ button shows the
+  // "Add to Home Screen" instructions instead of interrupting a match.
+  if (isIOS) return;
   toggleFullscreen();
 }
 
