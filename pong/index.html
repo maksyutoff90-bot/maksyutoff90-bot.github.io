@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#060a16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PING PONG">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="Ping Pong — неоновая дуэль на двоих по ссылке. Играйте с телефона или компьютера.">
+<title>PING PONG — дуэль на двоих</title>
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23070b18'/%3E%3Ccircle cx='50' cy='50' r='16' fill='%23fff4c7'/%3E%3Crect x='14' y='22' width='9' height='34' rx='4.5' fill='%2322d3ee'/%3E%3Crect x='77' y='44' width='9' height='34' rx='4.5' fill='%23f472b6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="Игровое поле"></canvas>
+
+<!-- ------------------------------------------------------------------ HUD -->
+<div id="hud" class="hud hidden">
+  <div class="scorebar">
+    <div class="player p0">
+      <span class="pname" id="n0">Игрок</span>
+      <span class="you hidden" id="you0">ты</span>
+      <span class="pscore" id="s0">0</span>
+    </div>
+    <div class="race">до&nbsp;7</div>
+    <div class="player p1 right">
+      <span class="pscore" id="s1">0</span>
+      <span class="you hidden" id="you1">ты</span>
+      <span class="pname" id="n1">Соперник</span>
+    </div>
+  </div>
+  <div class="hud-actions">
+    <button class="ibtn" id="btnSound" title="Звук" aria-label="Звук">🔊</button>
+    <button class="ibtn" id="btnExit" title="Выйти" aria-label="Выйти">✕</button>
+  </div>
+</div>
+
+<div id="emojiBar" class="emoji-bar hidden">
+  <button data-e="😘" aria-label="Поцелуй">😘</button>
+  <button data-e="😂" aria-label="Смех">😂</button>
+  <button data-e="🔥" aria-label="Огонь">🔥</button>
+  <button data-e="😭" aria-label="Плачу">😭</button>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<!-- ------------------------------------------------------------------ menu -->
+<div id="menu" class="screen menu-screen">
+  <div class="menu-card">
+    <header class="brand">
+      <div class="brand-icon">🏓</div>
+      <h1><span class="white">PING</span><span class="grad">PONG</span></h1>
+      <p class="tagline">Дуэль на двоих · первый до 7</p>
+    </header>
+
+    <label class="field">
+      <span>Твоё имя</span>
+      <input id="inName" maxlength="14" placeholder="Игрок" autocomplete="off" spellcheck="false">
+    </label>
+
+    <button class="btn primary" id="btnCreate">
+      <span class="ico">🔗</span> Создать игру для двоих
+    </button>
+    <button class="btn" id="btnBot">
+      <span class="ico">🤖</span> Тренировка с ботом
+    </button>
+
+    <div class="or"><span>или войти по коду</span></div>
+    <div class="join-row">
+      <input id="inCode" class="code" maxlength="5" placeholder="КОД" autocapitalize="characters" autocomplete="off" spellcheck="false">
+      <button class="btn small" id="btnJoin">Войти</button>
+    </div>
+
+    <p class="hint">Создай комнату и отправь ссылку второму игроку — игра пойдёт напрямую между устройствами.</p>
+  </div>
+  <p class="credit">WebRTC · без установки · работает на телефоне</p>
+</div>
+
+<!-- ------------------------------------------------------------------ wait -->
+<div id="wait" class="screen hidden">
+  <div class="menu-card wait-card">
+    <div class="wait-head">
+      <span class="pulse-dot"></span>
+      <div>
+        <h2>Комната готова</h2>
+        <p>Отправь ссылку второму игроку</p>
+      </div>
+    </div>
+
+    <div class="bigcode" id="codeView">-----</div>
+
+    <div class="linkbox">
+      <input id="linkView" readonly>
+      <button class="mini" id="btnCopy">Копировать</button>
+    </div>
+
+    <button class="btn primary" id="btnShare"><span class="ico">📤</span> Поделиться ссылкой</button>
+
+    <div class="waiting"><span class="spinner"></span> <span id="waitText">Ждём второго игрока…</span></div>
+    <button class="btn ghost small" id="btnCancel">Отмена</button>
+  </div>
+</div>
+
+<!-- ------------------------------------------------------------------ invite -->
+<div id="invite" class="screen hidden">
+  <div class="menu-card">
+    <div class="invite-badge">🎮 Тебя пригласили в игру</div>
+    <div class="join-room">Комната <b id="joinCode">-----</b></div>
+    <label class="field">
+      <span>Как тебя зовут?</span>
+      <input id="inName2" maxlength="14" placeholder="Игрок" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="btn primary" id="btnAccept">Играть</button>
+    <button class="btn ghost small" id="btnHome">Назад</button>
+    <p class="hint" id="inviteNote">Соединяемся напрямую с телефоном создателя комнаты.</p>
+  </div>
+</div>
+
+<!-- ------------------------------------------------------------------ result -->
+<div id="result" class="screen overlay hidden">
+  <div class="result-card">
+    <div class="result-icon" id="resIcon">🏆</div>
+    <h2 id="resTitle">Победа!</h2>
+    <div class="result-score" id="resScore">7 : 0</div>
+    <p class="result-sub" id="resSub">Отличная игра</p>
+    <p class="result-note" id="resNote"></p>
+    <button class="btn primary" id="btnRematch">Реванш</button>
+    <button class="btn ghost" id="btnResultMenu">В меню</button>
+  </div>
+</div>
+
+<!-- ------------------------------------------------------------------ disconnected -->
+<div id="disc" class="screen overlay hidden">
+  <div class="menu-card disc-card">
+    <div class="result-icon">📡</div>
+    <h2>Соперник отключился</h2>
+    <p id="discText" class="disc-text">Связь с другим игроком потеряна.</p>
+    <button class="btn primary" id="btnDiscMenu">В меню</button>
+  </div>
+</div>
+
+<noscript><div class="noscript">Для игры нужен JavaScript.</div></noscript>
+
+<script src="js/vendor/peerjs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
